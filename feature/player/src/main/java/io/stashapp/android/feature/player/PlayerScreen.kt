@@ -2,7 +2,6 @@ package io.stashapp.android.feature.player
 
 import android.app.Activity
 import android.app.PictureInPictureParams
-import android.content.pm.ActivityInfo
 import android.os.Build
 import android.util.Rational
 import androidx.activity.BackEventCompat
@@ -39,7 +38,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -54,8 +52,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -66,6 +62,9 @@ import androidx.media3.ui.PlayerView
 import io.stashapp.android.core.designsystem.theme.LocalAccentColors
 import io.stashapp.android.core.domain.PlayerSettings
 import io.stashapp.android.core.model.RepeatMode
+import io.stashapp.android.core.ui.window.Orientation
+import io.stashapp.android.core.ui.window.WindowRequest
+import io.stashapp.android.core.ui.window.WindowRequestEffect
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -128,36 +127,17 @@ fun PlayerScreen(
         if (activity?.isInPictureInPictureMode != true) viewModel.player.pause()
     }
 
-    // Force landscape unless rotation is locked to the current orientation.
-    DisposableEffect(activity, rotationLocked) {
-        val prior = activity?.requestedOrientation
-        activity?.requestedOrientation =
-            if (rotationLocked) {
-                ActivityInfo.SCREEN_ORIENTATION_LOCKED
-            } else {
-                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            }
-        activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose {
-            activity?.requestedOrientation = prior ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-    }
-
-    // Fullscreen immersive: hide the system bars for the whole player session.
-    // The app is edge-to-edge, so without this the (still-visible) status bar
-    // overlays the video at the top. Swiping from an edge transiently peeks the
-    // bars back; they are restored on exit.
-    DisposableEffect(activity) {
-        val controller =
-            activity?.window?.let { WindowInsetsControllerCompat(it, it.decorView) }
-        controller?.apply {
-            systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
-        }
-        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
-    }
+    // Landscape (or held at the current orientation when rotation-locked), screen kept on,
+    // system bars hidden. The app is edge-to-edge, so without immersive mode the status bar
+    // overlays the video; swiping from an edge peeks the bars back. The WindowPolicy owns
+    // restoring all of this when the player leaves — never restore window state here.
+    WindowRequestEffect(
+        WindowRequest(
+            orientation = if (rotationLocked) Orientation.LockedToCurrent else Orientation.Landscape,
+            keepScreenOn = true,
+            immersive = true,
+        ),
+    )
 
     // playerView is a top-level remember ref set once by AndroidView.factory — stable after first frame (PERF-04: STABLE)
     // Sync resizeMode into the native PlayerView whenever it changes
