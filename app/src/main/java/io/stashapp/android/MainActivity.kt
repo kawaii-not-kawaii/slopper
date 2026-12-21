@@ -42,6 +42,7 @@ import io.stashapp.android.core.ui.nav.MainBottomBar
 import io.stashapp.android.core.ui.nav.MoreSheet
 import io.stashapp.android.core.ui.nav.NavCustomizeSheet
 import io.stashapp.android.core.ui.nav.Routes
+import io.stashapp.android.core.ui.window.ProvideWindowPolicy
 import io.stashapp.android.feature.browse.BrowseScreen
 import io.stashapp.android.feature.connection.ConnectionScreen
 import io.stashapp.android.feature.detail.DetailScreen
@@ -114,7 +115,9 @@ class MainActivity : ComponentActivity() {
             val accentName by rootViewModel.accentPalette.collectAsStateWithLifecycle()
             val blurThumbnails by rootViewModel.blurThumbnails.collectAsStateWithLifecycle()
             StashTheme(accentName = accentName, blurThumbnails = blurThumbnails) {
-                StashAppContent(rootViewModel = rootViewModel, appReady = appReady)
+                ProvideWindowPolicy(this) {
+                    StashAppContent(rootViewModel = rootViewModel, appReady = appReady)
+                }
             }
         }
     }
