@@ -284,6 +284,23 @@ private fun AppNavHost(
             )
         }
 
+        composable(
+            Routes.ConnectionEditPattern,
+            arguments = listOf(navArgument("mode") { type = NavType.StringType }),
+        ) {
+            ConnectionScreen(
+                onBack = { navController.popBackStack() },
+                onConnected = { serverChanged ->
+                    if (serverChanged) {
+                        // Every screen behind us is showing the old server's library.
+                        navController.navigate(Routes.Home) { popUpTo(0) { inclusive = true } }
+                    } else {
+                        navController.popBackStack()
+                    }
+                },
+            )
+        }
+
         composable(Routes.Home) {
             HomeScreen(
                 onSceneClick = { sceneId ->
@@ -387,6 +404,8 @@ private fun AppNavHost(
         composable(Routes.SettingsServer) {
             SettingsServerScreen(
                 onBack = { navController.popBackStack() },
+                onEditConnection = { navController.navigate(Routes.EditConnection) },
+                onSwitchServer = { navController.navigate(Routes.SwitchServer) },
                 onDisconnected = {
                     navController.navigate(Routes.Connection) {
                         popUpTo(0) { inclusive = true }

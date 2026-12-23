@@ -6,6 +6,14 @@ package io.stashapp.android.core.ui.nav
  */
 object Routes {
     const val Connection = "connection"
+
+    // connection/edit/Edit | connection/edit/Switch — the connection editor opened from
+    // settings (mode names match feature.connection.ConnectionMode).
+    const val ConnectionEditPattern = "connection/edit/{mode}"
+
+    const val EditConnection = "connection/edit/Edit"
+    const val SwitchServer = "connection/edit/Switch"
+
     const val Settings = "settings"
     const val SettingsServer = "settings/server"
     const val SettingsAbout = "settings/about"
