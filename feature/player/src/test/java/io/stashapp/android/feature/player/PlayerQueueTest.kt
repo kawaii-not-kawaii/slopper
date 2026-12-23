@@ -1,5 +1,6 @@
 package io.stashapp.android.feature.player
 
+import io.stashapp.android.core.model.RepeatMode
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -28,18 +29,88 @@ class PlayerQueueTest {
     }
 
     @Test
-    fun `shuffle keeps going past a full cycle without needing repeat`() {
+    fun `shuffle ends once every scene has played`() {
+        val queue = PlayerQueue.from(listOf("a", "b", "c"), startIndex = 0, random = Random(7))
+        queue.setShuffled(true)
+
+        repeat(2) {
+            assertTrue(queue.snapshot().hasNext())
+            assertNotNull(queue.advance())
+        }
+        val last = queue.currentId()
+        assertFalse(queue.snapshot().hasNext())
+        assertNull(queue.advance())
+        assertEquals(last, queue.currentId())
+    }
+
+    @Test
+    fun `repeat all starts a new shuffle cycle after every scene has played`() {
         val ids = listOf("a", "b", "c")
         val queue = PlayerQueue.from(ids, startIndex = 0, random = Random(7))
         queue.setShuffled(true)
-        // Repeat stays OFF — shuffle loops on its own; Repeat governs ordered play.
+        repeat(2) { queue.advance() }
 
-        repeat(ids.size * 4) {
-            val previous = queue.currentId()
-            val next = queue.advance()
-            assertNotNull(next)
-            assertNotEquals(previous, next)
-        }
+        queue.setRepeat(RepeatMode.ALL)
+
+        assertTrue(queue.snapshot().hasNext())
+        val last = queue.currentId()
+        val nextCycle = (1 until ids.size).map { queue.advance() }
+        assertEquals(ids.toSet() - last, nextCycle.toSet())
+    }
+
+    @Test
+    fun `going back does not make played scenes eligible again`() {
+        val queue = PlayerQueue.from(listOf("a", "b", "c"), startIndex = 0, random = Random(7))
+        queue.setShuffled(true)
+        repeat(2) { queue.advance() }
+
+        assertNotNull(queue.previous())
+        assertFalse(queue.snapshot().hasNext())
+        assertNull(queue.advance())
+    }
+
+    @Test
+    fun `toggling shuffle remembers what has played`() {
+        val queue = PlayerQueue.from(listOf("a", "b", "c", "d"), startIndex = 0, random = Random(7))
+        queue.setShuffled(true)
+        val second = queue.advance()
+        queue.setShuffled(false)
+        queue.setShuffled(true)
+
+        val rest = (1..2).map { queue.advance() }
+        assertEquals(setOf("a", "b", "c", "d") - "a" - second, rest.toSet())
+        assertFalse(queue.snapshot().hasNext())
+    }
+
+    @Test
+    fun `turning shuffle on after everything played starts fresh`() {
+        val queue = PlayerQueue.from(listOf("a", "b", "c"), startIndex = 0, random = Random(7))
+        repeat(2) { queue.advance() }
+        queue.setShuffled(true)
+
+        assertEquals(setOf("a", "b"), (1..2).map { queue.advance() }.toSet())
+        assertNull(queue.advance())
+    }
+
+    @Test
+    fun `replacePool remembers what has played`() {
+        val queue = PlayerQueue.from(listOf("a", "b", "c"), startIndex = 0, random = Random(7))
+        queue.setShuffled(true)
+        val second = queue.advance()
+        queue.replacePool(listOf("e", "d", "c", "b", "a"))
+
+        val rest = (1..3).map { queue.advance() }
+        assertEquals(setOf("a", "b", "c", "d", "e") - "a" - second, rest.toSet())
+        assertFalse(queue.snapshot().hasNext())
+    }
+
+    @Test
+    fun `a scene listed twice is shuffled once`() {
+        val queue = PlayerQueue.from(listOf("a", "b", "b", "a"), startIndex = 0, random = Random(7))
+        queue.setShuffled(true)
+
+        assertEquals("b", queue.advance())
+        assertNull(queue.advance())
     }
 
     @Test
@@ -48,7 +119,7 @@ class PlayerQueueTest {
         val queue = PlayerQueue.from(ids, startIndex = 0, random = Random(5))
         queue.setShuffled(true)
 
-        // First cycle: the 3 not currently playing, then the bag refills.
+        // First cycle: the 3 not currently playing, each exactly once.
         val firstCycle = (1 until ids.size).map { queue.advance() }
         assertEquals(ids.size - 1, firstCycle.distinct().size)
         assertFalse(firstCycle.contains("a")) // the scene we started on
