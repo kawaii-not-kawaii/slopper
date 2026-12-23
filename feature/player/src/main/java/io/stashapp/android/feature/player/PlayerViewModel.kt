@@ -492,7 +492,8 @@ class PlayerViewModel
             if (next == null) {
                 // Queue exhausted with RepeatMode.OFF — emit a banner so the user knows
                 // playback stopped intentionally rather than silently "hanging".
-                _state.update { it.copy(banner = "End of queue") }
+                val shuffled = _state.value.queue?.shuffled == true
+                _state.update { it.copy(banner = if (shuffled) "All videos played" else "End of queue") }
                 clearBannerLater()
                 return
             }
