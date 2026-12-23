@@ -54,9 +54,12 @@ import io.stashapp.android.core.model.StashServer
 fun SettingsServerScreen(
     onBack: () -> Unit,
     onDisconnected: () -> Unit,
+    onEditConnection: () -> Unit,
+    onSwitchServer: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val activeServer by viewModel.activeServer.collectAsStateWithLifecycle()
+    val scanStatus by viewModel.scanStatus.collectAsStateWithLifecycle()
     val serverInfo by viewModel.serverInfo.collectAsStateWithLifecycle()
 
     LazyColumn(contentPadding = PaddingValues(bottom = 100.dp)) {
@@ -85,9 +88,8 @@ fun SettingsServerScreen(
                     }
                 },
                 actions = {
-                    // Switch button: stub for v1, navigates to ConnectionScreen in a future phase
                     OutlinedButton(
-                        onClick = { /* navigates to ConnectionScreen in a future phase */ },
+                        onClick = onSwitchServer,
                         modifier = Modifier.padding(end = 12.dp),
                         border = BorderStroke(1.dp, SpineColors.Border),
                         shape = ShapeSmall,
@@ -140,9 +142,8 @@ fun SettingsServerScreen(
                     label = "API key",
                     hint = if (activeServer?.apiKey != null) "Configured" else "Not set",
                     trailing = {
-                        // Stub — navigates to ConnectionScreen in future phase
                         OutlinedButton(
-                            onClick = { },
+                            onClick = onEditConnection,
                             border = BorderStroke(1.dp, SpineColors.Border),
                             shape = ShapeSmall,
                         ) {
@@ -160,19 +161,12 @@ fun SettingsServerScreen(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             ) {
                 DRow(
-                    label = "Refresh library now",
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,
-                            contentDescription = null,
-                            tint = SpineColors.OnSurfaceMuted,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    },
-                )
-                HorizontalDivider(color = SpineColors.Border, thickness = 1.dp)
-                DRow(
                     label = "Trigger server scan",
+                    hint = scanStatus.hint,
+                    modifier =
+                        Modifier.clickable(enabled = scanStatus != ScanStatus.Starting) {
+                            viewModel.triggerScan()
+                        },
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,
@@ -185,6 +179,7 @@ fun SettingsServerScreen(
                 HorizontalDivider(color = SpineColors.Border, thickness = 1.dp)
                 DRow(
                     label = "Edit connection",
+                    modifier = Modifier.clickable(onClick = onEditConnection),
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,

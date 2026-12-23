@@ -5,3 +5,7 @@ plugins {
 android {
     namespace = "io.stashapp.android.feature.connection"
 }
+
+dependencies {
+    testImplementation(libs.kotlinx.coroutines.test)
+}

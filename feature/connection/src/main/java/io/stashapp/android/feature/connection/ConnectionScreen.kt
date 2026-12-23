@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Error
@@ -56,11 +58,13 @@ import io.stashapp.android.core.designsystem.theme.SpineColors
 
 @Composable
 fun ConnectionScreen(
-    onConnected: () -> Unit,
+    onConnected: (serverChanged: Boolean) -> Unit,
+    onBack: (() -> Unit)? = null,
     viewModel: ConnectionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val accent = LocalAccentColors.current
+    val copy = ConnectionCopy.of(state.mode)
 
     Box(
         Modifier
@@ -68,6 +72,15 @@ fun ConnectionScreen(
             .padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding()) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = "Back",
+                    tint = SpineColors.OnSurface,
+                )
+            }
+        }
         Column(
             modifier =
                 Modifier
@@ -85,7 +98,7 @@ fun ConnectionScreen(
             Spacer(Modifier.height(12.dp))
             // Spine headline — SpaceGrotesk 26sp W600 -0.6sp
             Text(
-                "Connect to Stash",
+                copy.title,
                 style =
                     TextStyle(
                         fontFamily = SpaceGrotesk,
@@ -97,7 +110,7 @@ fun ConnectionScreen(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "Enter your server URL. An API key is required if you have auth enabled.",
+                copy.subtitle,
                 style = MetaMono,
                 color = SpineColors.OnSurfaceMuted,
             )
@@ -291,10 +304,40 @@ fun ConnectionScreen(
                             contentColor = accent.onPrimary,
                         ),
                 ) {
-                    Text("Connect", fontWeight = FontWeight.Bold)
+                    Text(copy.confirm, fontWeight = FontWeight.Bold)
                 }
             }
         }
+    }
+}
+
+private data class ConnectionCopy(
+    val title: String,
+    val subtitle: String,
+    val confirm: String,
+) {
+    companion object {
+        fun of(mode: ConnectionMode) =
+            when (mode) {
+                ConnectionMode.Setup ->
+                    ConnectionCopy(
+                        "Connect to Stash",
+                        "Enter your server URL. An API key is required if you have auth enabled.",
+                        "Connect",
+                    )
+                ConnectionMode.Edit ->
+                    ConnectionCopy(
+                        "Edit connection",
+                        "Change the URL, API key or name, then test before saving.",
+                        "Save",
+                    )
+                ConnectionMode.Switch ->
+                    ConnectionCopy(
+                        "Switch server",
+                        "Enter the server to switch to. Test it before saving.",
+                        "Switch",
+                    )
+            }
     }
 }
 
