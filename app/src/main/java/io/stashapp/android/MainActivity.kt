@@ -241,6 +241,18 @@ private fun StashAppContent(
     }
 }
 
+/** Open the player, ignoring the request if a player is already on top.
+ *
+ *  A double-tap on Play fires two navigate() calls before the first transition
+ *  lands, stacking two players (back then reveals the second copy). The current
+ *  destination switches synchronously on navigate(), so the second tap sees the
+ *  player and is dropped. The player never opens another player itself — its
+ *  queue advances in place — so this guard has no legitimate case to block. */
+private fun NavHostController.openPlayer(route: String) {
+    if (currentDestination?.route == Routes.PlayerPattern) return
+    navigate(route)
+}
+
 /** Switch tabs without piling up back-stack entries.
  *
  *  NOTE: `launchSingleTop` is deliberately omitted. The Browse routes
@@ -291,7 +303,7 @@ private fun AppNavHost(
                 },
                 onPlayQueue = { ids, idx ->
                     val start = ids.getOrNull(idx) ?: return@HomeScreen
-                    navController.navigate(Routes.player(start, ids, idx))
+                    navController.openPlayer(Routes.player(start, ids, idx))
                 },
                 onSettingsClick = { navController.navigate(Routes.Settings) },
             )
@@ -313,7 +325,7 @@ private fun AppNavHost(
                 },
                 onPlayQueue = { ids, idx ->
                     val start = ids.getOrNull(idx) ?: return@LibraryScreen
-                    navController.navigate(Routes.player(start, ids, idx))
+                    navController.openPlayer(Routes.player(start, ids, idx))
                 },
                 onSettingsClick = { navController.navigate(Routes.Settings) },
             )
@@ -344,7 +356,7 @@ private fun AppNavHost(
             DetailScreen(
                 onBack = { navController.popBackStack() },
                 onPlay = { sceneId, startSeconds ->
-                    navController.navigate(Routes.player(sceneId, startSeconds = startSeconds))
+                    navController.openPlayer(Routes.player(sceneId, startSeconds = startSeconds))
                 },
             )
         }
