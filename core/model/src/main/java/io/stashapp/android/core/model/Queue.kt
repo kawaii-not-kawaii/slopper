@@ -8,14 +8,14 @@ data class QueueState(
     val shuffled: Boolean,
     val repeatMode: RepeatMode,
     val hasPreviousInHistory: Boolean = false,
-    val hasShuffleAlternative: Boolean = items.size > 1,
+    val hasShuffleNext: Boolean = items.size > 1,
 ) {
     val currentId: String? get() = items.getOrNull(currentIndex)
 
     fun hasNext(): Boolean =
         when {
             repeatMode == RepeatMode.ONE -> items.isNotEmpty()
-            shuffled -> hasShuffleAlternative
+            shuffled -> hasShuffleNext
             repeatMode == RepeatMode.ALL -> items.isNotEmpty()
             else -> currentIndex < items.lastIndex
         }

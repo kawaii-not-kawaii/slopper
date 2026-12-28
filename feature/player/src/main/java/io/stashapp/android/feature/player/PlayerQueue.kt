@@ -21,17 +21,39 @@ class PlayerQueue private constructor(
     private var historyIndex = 0
 
     /**
-     * Indices not yet played in the current shuffle cycle, in the order they will be
-     * drawn. Drawing without replacement is what stops a scene reappearing before the
-     * rest of the queue has been seen — picking uniformly at random each time would
-     * only avoid the immediate repeat.
+     * Scenes played so far. Kept by id, not index, so it survives toggling shuffle and
+     * [replacePool]; only a new shuffle cycle resets it.
+     */
+    private val played = mutableSetOf<String>()
+
+    /**
+     * Indices of the unplayed scenes, in the order they will be drawn. Drawing without
+     * replacement is what stops a scene reappearing — picking uniformly at random each
+     * time would only avoid the immediate repeat.
      */
     private val bag = mutableListOf<Int>()
 
-    private fun refillBag(excluding: Int?) {
+    init {
+        markCurrentPlayed()
+    }
+
+    private fun markCurrentPlayed() {
+        currentId()?.let { played += it }
+    }
+
+    private fun refillBag() {
         bag.clear()
-        originalOrder.indices.filterTo(bag) { it != excluding }
-        bag.shuffle(random)
+        originalOrder.indices
+            .filter { originalOrder[it] !in played }
+            .distinctBy { originalOrder[it] }
+            .shuffled(random)
+            .let { bag += it }
+    }
+
+    private fun startNewCycle() {
+        played.clear()
+        markCurrentPlayed()
+        refillBag()
     }
 
     fun snapshot() =
@@ -41,7 +63,7 @@ class PlayerQueue private constructor(
             shuffled = shuffled,
             repeatMode = repeatMode,
             hasPreviousInHistory = shuffled && historyIndex > 0,
-            hasShuffleAlternative = distinctItemCount > 1,
+            hasShuffleNext = bag.isNotEmpty() || (repeatMode == RepeatMode.ALL && distinctItemCount > 1),
         )
 
     fun currentId(): String? = originalOrder.getOrNull(currentIndex)
@@ -63,7 +85,7 @@ class PlayerQueue private constructor(
         history.clear()
         history += index
         historyIndex = 0
-        if (shuffled) refillBag(excluding = index)
+        if (shuffled) refillBag()
     }
 
     fun setRepeat(mode: RepeatMode) {
@@ -76,10 +98,17 @@ class PlayerQueue private constructor(
         history.clear()
         history += currentIndex
         historyIndex = 0
-        if (enabled) refillBag(excluding = currentIndex) else bag.clear()
+        if (enabled) {
+            refillBag()
+            // Switching shuffle on is a request to play something: if everything has
+            // already played, begin again rather than leaving Next dead.
+            if (bag.isEmpty()) startNewCycle()
+        } else {
+            bag.clear()
+        }
     }
 
-    /** Returns the id to play next, or null if the ordered queue ended. */
+    /** Returns the id to play next, or null if the queue ended. */
     fun advance(): String? {
         if (repeatMode == RepeatMode.ONE) return currentId()
         if (shuffled) return advanceRandomly()
@@ -88,27 +117,32 @@ class PlayerQueue private constructor(
         if (nextIndex > originalOrder.lastIndex) {
             return if (repeatMode == RepeatMode.ALL) {
                 currentIndex = 0
+                markCurrentPlayed()
                 currentId()
             } else {
                 null
             }
         }
         currentIndex = nextIndex
+        markCurrentPlayed()
         return currentId()
     }
 
     private fun advanceRandomly(): String? {
         if (distinctItemCount < 2) return null
 
-        // Every scene has played — start a fresh cycle. Shuffle loops on its own;
-        // Repeat governs ordered playback only.
-        if (bag.isEmpty()) refillBag(excluding = currentIndex)
+        // Every scene has played: stop, unless the user asked for the queue to loop.
+        if (bag.isEmpty()) {
+            if (repeatMode != RepeatMode.ALL) return null
+            startNewCycle()
+        }
         val nextIndex = bag.removeAt(bag.lastIndex)
 
         while (history.lastIndex > historyIndex) history.removeAt(history.lastIndex)
         history += nextIndex
         historyIndex += 1
         currentIndex = nextIndex
+        markCurrentPlayed()
         return currentId()
     }
 
@@ -124,12 +158,14 @@ class PlayerQueue private constructor(
         if (previousIndex < 0) {
             return if (repeatMode == RepeatMode.ALL) {
                 currentIndex = originalOrder.lastIndex
+                markCurrentPlayed()
                 currentId()
             } else {
                 null
             }
         }
         currentIndex = previousIndex
+        markCurrentPlayed()
         return currentId()
     }
 
