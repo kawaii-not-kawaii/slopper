@@ -13,4 +13,6 @@ dependencies {
     implementation(project(":feature:player"))
     // PlayerPreferences read/write
     implementation(project(":core:data"))
+
+    testImplementation(libs.kotlinx.coroutines.test)
 }

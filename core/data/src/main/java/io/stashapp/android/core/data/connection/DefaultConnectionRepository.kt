@@ -10,7 +10,9 @@ import io.stashapp.android.core.domain.ConnectionRepository
 import io.stashapp.android.core.model.ServerInfo
 import io.stashapp.android.core.model.StashServer
 import io.stashapp.android.core.network.StashEndpoint
+import io.stashapp.android.graphql.MetadataScanMutation
 import io.stashapp.android.graphql.ServerInfoQuery
+import io.stashapp.android.graphql.type.ScanMetadataInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,21 +37,30 @@ class DefaultConnectionRepository
                 normalizeUrl(server.baseUrl)
                     ?: return AppResult.Failure(AppError.Unknown("Enter a URL like http://192.168.1.10:9999"))
 
+            // Point Apollo at the candidate only for the duration of the probe. Testing must
+            // never change which server the app talks to — only setActive() does that —
+            // otherwise backing out of the connection editor after a successful test would
+            // leave the app on an unsaved server.
             val priorEndpoint = endpointState.current()
             endpointState.set(StashEndpoint(url, server.apiKey))
-
             return try {
+                probe()
+            } finally {
+                endpointState.set(priorEndpoint)
+            }
+        }
+
+        private suspend fun probe(): AppResult<ServerInfo> =
+            try {
                 val response = apollo.query(ServerInfoQuery()).execute()
-                if (response.hasErrors()) {
-                    endpointState.set(priorEndpoint)
-                    val message = response.errors?.joinToString { it.message } ?: "Unknown GraphQL error"
-                    AppResult.Failure(AppError.Server(message))
-                } else {
-                    val data = response.data
-                    if (data == null) {
-                        endpointState.set(priorEndpoint)
-                        AppResult.Failure(AppError.Server("Empty response from server"))
-                    } else {
+                val data = response.data
+                when {
+                    response.hasErrors() -> {
+                        val message = response.errors?.joinToString { it.message } ?: "Unknown GraphQL error"
+                        AppResult.Failure(AppError.Server(message))
+                    }
+                    data == null -> AppResult.Failure(AppError.Server("Empty response from server"))
+                    else ->
                         AppResult.Success(
                             ServerInfo(
                                 version = data.version.version ?: "unknown",
@@ -60,25 +71,42 @@ class DefaultConnectionRepository
                                 tagCount = data.stats.tag_count,
                             ),
                         )
-                    }
                 }
             } catch (e: CancellationException) {
-                endpointState.set(priorEndpoint)
                 throw e
             } catch (e: ApolloHttpException) {
-                endpointState.set(priorEndpoint)
                 when (e.statusCode) {
                     401, 403 -> AppResult.Failure(AppError.Auth("API key rejected (HTTP ${e.statusCode})"))
                     else -> AppResult.Failure(AppError.Server("HTTP ${e.statusCode}: ${e.message}"))
                 }
             } catch (e: ApolloNetworkException) {
-                endpointState.set(priorEndpoint)
                 AppResult.Failure(AppError.Network(e.message ?: "Could not reach server"))
             } catch (e: Exception) {
-                endpointState.set(priorEndpoint)
                 AppResult.Failure(AppError.Unknown(e.message ?: "Unexpected error", cause = e))
             }
-        }
+
+        override suspend fun triggerScan(): AppResult<String> =
+            try {
+                val response = apollo.mutation(MetadataScanMutation(ScanMetadataInput())).execute()
+                val jobId = response.data?.metadataScan
+                when {
+                    response.hasErrors() ->
+                        AppResult.Failure(AppError.Server(response.errors?.joinToString { it.message } ?: "Scan failed"))
+                    jobId == null -> AppResult.Failure(AppError.Server("Empty response from server"))
+                    else -> AppResult.Success(jobId)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApolloHttpException) {
+                when (e.statusCode) {
+                    401, 403 -> AppResult.Failure(AppError.Auth("API key rejected (HTTP ${e.statusCode})"))
+                    else -> AppResult.Failure(AppError.Server("HTTP ${e.statusCode}: ${e.message}"))
+                }
+            } catch (e: ApolloNetworkException) {
+                AppResult.Failure(AppError.Network(e.message ?: "Could not reach server"))
+            } catch (e: Exception) {
+                AppResult.Failure(AppError.Unknown(e.message ?: "Unexpected error", cause = e))
+            }
 
         override suspend fun setActive(server: StashServer) {
             val url = normalizeUrl(server.baseUrl) ?: server.baseUrl

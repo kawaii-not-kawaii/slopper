@@ -49,6 +49,23 @@ class SettingsViewModel
             viewModelScope.launch { uiPrefs.setter() }
         }
 
+        // --- Server actions ---
+
+        private val _scanStatus = MutableStateFlow<ScanStatus>(ScanStatus.Idle)
+        val scanStatus: StateFlow<ScanStatus> = _scanStatus.asStateFlow()
+
+        fun triggerScan() {
+            if (_scanStatus.value == ScanStatus.Starting) return
+            _scanStatus.value = ScanStatus.Starting
+            viewModelScope.launch {
+                _scanStatus.value =
+                    when (val result = connectionRepository.triggerScan()) {
+                        is AppResult.Success -> ScanStatus.Started(result.data)
+                        is AppResult.Failure -> ScanStatus.Failed(result.error.message)
+                    }
+            }
+        }
+
         // --- D-01: server state StateFlows ---
 
         private val _activeServer = MutableStateFlow<StashServer?>(null)
@@ -136,3 +153,28 @@ class SettingsViewModel
             }
         }
     }
+
+/** Result of the last "Trigger server scan" tap, shown as the row's hint. */
+sealed interface ScanStatus {
+    val hint: String?
+
+    data object Idle : ScanStatus {
+        override val hint: String? = null
+    }
+
+    data object Starting : ScanStatus {
+        override val hint = "Starting…"
+    }
+
+    data class Started(
+        val jobId: String,
+    ) : ScanStatus {
+        override val hint = "Scan started on the server (job $jobId)"
+    }
+
+    data class Failed(
+        val reason: String,
+    ) : ScanStatus {
+        override val hint = "Couldn't start scan: $reason"
+    }
+}
