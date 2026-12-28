@@ -3,6 +3,26 @@
 All notable changes to Slopper are listed here. Versions follow [Semantic Versioning](https://semver.org);
 while the major version is 0, expect rough edges.
 
+## [0.3.1] - 2026-12-28
+
+This version is signed with a new, permanent key. Uninstall the old Slopper once before installing it;
+later updates will install normally.
+
+### Added
+- Edit your server's address, API key or name from Settings, or switch to another server, without disconnecting first.
+- Start a library scan on your Stash server from Settings.
+
+### Changed
+- Shuffle plays each video once, then stops. Turn on Repeat all to keep looping.
+
+### Fixed
+- The screen could stay in landscape after leaving a video.
+- Double-tapping Play opened the player twice.
+- Testing a connection no longer switches the app to that server before you save.
+
+### Removed
+- The "Refresh library now" row in Settings, which did nothing.
+
 ## [0.3.0] - 2026-10-25
 
 ### Added
@@ -26,4 +46,5 @@ while the major version is 0, expect rough edges.
 
 Not tracked in this file. See the git history.
 
+[0.3.1]: https://github.com/kawaii-not-kawaii/slopper/releases/tag/v0.3.1
 [0.3.0]: https://github.com/kawaii-not-kawaii/slopper/releases/tag/v0.3.0

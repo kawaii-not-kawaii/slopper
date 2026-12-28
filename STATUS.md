@@ -3,7 +3,15 @@
 **Repo source of truth for phase/milestone detail:** `.planning/STATE.md` (v1.1 complete — AGP-9 toolchain).
 This file tracks the current working session state on top of that.
 
-## Current work: first public GitHub Release, v0.3.0 (2026-10-25)
+## Current work: v0.3.1 (2026-12-28)
+
+- versionName `0.3.1`, versionCode 9. Contains #97 (landscape), #98 (connection editor, server scan),
+  #99 (double-tap Play), #100 (shuffle repeats).
+- **Signing:** first build with the permanent release key (cert SHA-256 `BA:B9:12:EE…EE:1F:1E`), kept outside
+  the repo in `~/slopper-release-key/`. The debug key that signed 0.3.0 is lost, so 0.3.0 users must uninstall once.
+- **Release flow:** as below, but signed through `keystore.properties` instead of the debug key.
+
+## Previous: first public GitHub Release, v0.3.0 (2026-10-25)
 
 - **Versioning (decided):** SemVer `MAJOR.MINOR.PATCH`, tag `vX.Y.Z`; 0.x = pre-stable. versionCode +1 per APK.
   This release: versionName `0.3.0`, versionCode 8. The old `v1.0` tag is the *planning milestone*, not an app
@@ -13,7 +21,7 @@ This file tracks the current working session state on top of that.
   `/home/yun/slopper-releases/vX.Y.Z/` with `SHA256SUMS.txt`, then
   `gh release create vX.Y.Z <assets> --notes-file …`. `release.yml` no longer attaches its debug-variant
   APK to releases.
-- **Not done:** a real release signing key and CI-built releases (see TODO.md).
+- **Not done at the time:** a real release signing key (added in 0.3.1) and CI-built releases (see TODO.md).
 
 ## Previous: GitHub PR cleanup (2026-10-21)
 
